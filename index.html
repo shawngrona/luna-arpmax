@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>ARPMAX</title>
+  <style>
+    :root { color-scheme: dark; --accent: #F7C449; --hot: #ff5fa2; --cool: #4fd1ff; --bg: #121214; --panel: #1b1b20; --line: #2c2c34; }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    /* LUNA's macOS web view is WebKit: it needs the prefixed property to stop text selection. */
+    html, body, * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: default; }
+    button, label, input { cursor: pointer; }
+    .knob *, #pad * { cursor: inherit; }
+    ::selection { background: transparent; }
+    html, body { height: 100%; }
+    body { margin: 0; background: var(--bg); color: #ddd; font: 13px -apple-system, Helvetica, sans-serif; display: flex; flex-direction: column; user-select: none; }
+    header { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+    h1 { margin: 0; font: 800 18px/1 -apple-system, Helvetica; letter-spacing: .12em; background: linear-gradient(90deg, var(--cool), var(--hot), var(--accent)); -webkit-background-clip: text; color: transparent; }
+    #status { margin-left: auto; color: #888; }
+    button { font: inherit; background: #26262e; color: #ddd; border: 1px solid #3a3a44; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+    button:hover { border-color: #555; }
+    button.on { background: var(--accent); color: #000; border-color: var(--accent); }
+    main { flex: 1; display: grid; grid-template-columns: 1fr 240px; gap: 14px; padding: 14px; min-height: 0; }
+    .knobs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; align-content: start; }
+    .knob { --v: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px; display: flex; align-items: center; gap: 12px; cursor: ns-resize; touch-action: none; outline: none; }
+    .knob:focus-visible { border-color: var(--accent); }
+    .knob.active { border-color: var(--hot); }
+    .dial { width: 64px; height: 64px; border-radius: 50%; flex: none; position: relative;
+      background: conic-gradient(from 225deg, var(--c) calc(var(--v) * 270deg), #2a2a32 0 270deg, transparent 0); }
+    .dial::after { content: ''; position: absolute; inset: 8px; border-radius: 50%; background: var(--panel); }
+    .dial::before { content: ''; position: absolute; left: 50%; top: 50%; width: 3px; height: 26px; margin-left: -1.5px; background: #eee; border-radius: 2px; z-index: 1;
+      transform-origin: 50% 0; transform: rotate(calc(-135deg + var(--v) * 270deg + 180deg)); }
+    .knob[data-id="melt"] { --c: var(--cool); } .knob[data-id="shatter"] { --c: var(--hot); }
+    .knob[data-id="warp"] { --c: #a78bfa; } .knob[data-id="space"] { --c: var(--accent); }
+    .knob .name { font-weight: 700; font-size: 15px; } .knob .val { font: 600 12px Menlo, monospace; color: #aaa; }
+    .knob .hint { color: #777; font-size: 11px; margin-top: 3px; }
+    .side { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+    #pad { --x: 0; --y: 0; position: relative; aspect-ratio: 1; border-radius: 10px; border: 1px solid var(--line); cursor: crosshair; touch-action: none;
+      background: radial-gradient(circle at calc(var(--x) * 100%) calc((1 - var(--y)) * 100%), rgba(255,95,162,.35), transparent 45%),
+        linear-gradient(to top, rgba(79,209,255,.08), rgba(79,209,255,.25)), var(--panel); }
+    #pad.active { border-color: var(--hot); }
+    #pad .dot { position: absolute; width: 16px; height: 16px; margin: -8px; border-radius: 50%; background: #fff; box-shadow: 0 0 14px var(--hot);
+      left: calc(var(--x) * 100%); top: calc((1 - var(--y)) * 100%); pointer-events: none; }
+    #pad .ax { position: absolute; font-size: 10px; letter-spacing: .1em; color: #888; text-transform: uppercase; pointer-events: none; }
+    #mutate { font-weight: 800; letter-spacing: .15em; padding: 12px; background: linear-gradient(90deg, #3b1d3a, #1d2e3b); border-color: var(--hot); }
+    #mutate.spin { animation: wob .35s; }
+    @keyframes wob { 25% { transform: rotate(-2deg) scale(1.03); } 75% { transform: rotate(2deg) scale(1.03); } }
+    .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    footer { padding: 8px 14px 12px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+    #devices.warn { color: var(--accent); }
+    #focus-hint { background: #3b2a10; color: var(--accent); border: 1px solid #6b4d18; border-radius: 6px; padding: 6px 10px; text-align: center; cursor: pointer; }
+    #keys { position: relative; display: flex; height: 44px; }
+    .k { flex: 1; background: #ddd; border: 1px solid #555; border-radius: 0 0 3px 3px; --vel: 0; }
+    .k.black { background: #222; flex: .6; margin: 0 -0.3%; height: 60%; z-index: 1; }
+    .k.on { background: color-mix(in srgb, var(--hot) calc(40% + var(--vel) * 60%), #fff); }
+    .k.black.on { background: color-mix(in srgb, var(--hot) calc(40% + var(--vel) * 60%), #000); }
+    #empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: #999; text-align: center; padding: 20px; }
+    .muted { color: #777; font-size: 11px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>ARPMAX</h1>
+    <span class="muted">UA ARP &rarr; PolyMAX</span>
+    <span id="status">connecting...</span>
+  </header>
+
+  <div id="empty" hidden>
+    <div>This session has no ARPMAX track (UA ARP feeding PolyMAX).</div>
+    <button id="create">Create ARPMAX track</button>
+  </div>
+
+  <div id="panel" hidden style="flex:1; display:flex; flex-direction:column; min-height:0">
+    <main>
+      <div class="knobs">
+        <div class="knob" data-id="melt" tabindex="0" role="slider" aria-label="Melt"><div class="dial"></div><div><div class="name">Melt <span class="val">0</span></div><div class="hint">filter closes, resonance and glide rise, notes smear</div></div></div>
+        <div class="knob" data-id="shatter" tabindex="0" role="slider" aria-label="Shatter"><div class="dial"></div><div><div class="name">Shatter <span class="val">0</span></div><div class="hint">arp speeds up, spans octaves, scrambles, notes turn to blips</div></div></div>
+        <div class="knob" data-id="warp" tabindex="0" role="slider" aria-label="Warp"><div class="dial"></div><div><div class="name">Warp <span class="val">0</span></div><div class="hint">FM, hard sync and wobbling pitch</div></div></div>
+        <div class="knob" data-id="space" tabindex="0" role="slider" aria-label="Space"><div class="dial"></div><div><div class="name">Space <span class="val">0</span></div><div class="hint">reverb, modulation and stereo spread</div></div></div>
+        <div class="row" style="grid-column: span 2">
+          <button id="open-arp">Open ARP</button>
+          <button id="open-synth">Open PolyMAX</button>
+          <span class="muted">Drag knobs up/down (Shift = fine). &#8984;Z undoes.</span>
+        </div>
+      </div>
+      <div class="side">
+        <div id="pad"><div class="dot"></div>
+          <span class="ax" style="left:8px; bottom:6px">Shatter &rarr;</span>
+          <span class="ax" style="left:8px; top:6px">&uarr; Melt</span>
+        </div>
+        <button id="mutate">MUTATE</button>
+      </div>
+    </main>
+    <footer>
+      <div class="row">
+        <button id="arm" title="Arms the track so a MIDI keyboard plays it">MIDI keyboard: arm track</button>
+        <label class="row"><input type="checkbox" id="qwerty" checked> Computer keys</label>
+        <span id="qwerty-help" class="muted" hidden>A&ndash;; notes, W&ndash;P sharps, Z/X octave (<span id="oct">4</span>), C/V velocity</span>
+        <span id="devices" class="muted" style="margin-left:auto"></span>
+      </div>
+      <div id="focus-hint" hidden>Click anywhere in this window to play it with your computer keys.</div>
+      <div id="keys"></div>
+    </footer>
+  </div>
+
+  <script src="vendor/luna.global.js"></script>
+  <script src="logic.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>
