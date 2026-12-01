@@ -1,7 +1,7 @@
 {
   "name": "arpmax",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "description": "ARPMAX, a LUNA Add On built with @uaudio/luna-builder-sdk",
   "scripts": {
