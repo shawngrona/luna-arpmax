@@ -2,7 +2,7 @@
     "package_name": "ARPMAX",
     "id": "com.uaudio.arpmax",
     "title": "ARPMAX",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "manufacturer": "Universal Audio",
     "description": "A weird mashup of UA ARP and PolyMAX: chaos macros, an XY pad and a Mutate button, played from your MIDI keyboard.",
     "sdk_version": "3.1.1.44",
@@ -13,5 +13,6 @@
     "floating": true,
     "show_with_session": false,
     "width": 760,
-    "height": 520
+    "height": 520,
+    "icon": "icon.png"
 }
